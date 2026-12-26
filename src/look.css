@@ -1,0 +1,37 @@
+.pad-board { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin: 4px 0 10px; position: relative; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.pad-board > .cg-wrap { width: min(100%, max(400px, var(--size, 0px))); aspect-ratio: 1; flex: none; }
+/* a thumbnail until it is tapped */
+.pad-board:not(.is-open) { width: min(100%, var(--size, 220px)); cursor: pointer; container-type: inline-size; }
+.pad-board:not(.is-open) > .cg-wrap { width: 100%; pointer-events: none; }
+.pad-board:not(.is-open) > .pad-board-side { display: none; }
+@container (max-width: 279px) { .pad-board .cg-wrap coords { display: none; } }
+.pad-board-grip { display: none; position: absolute; right: -8px; bottom: -8px; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none; }
+.pad-board-grip::after { content: ''; position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border: solid var(--text-faint); border-width: 0 3px 3px 0; border-bottom-right-radius: 5px; }
+.pad-board-grip:hover::after { border-color: var(--interactive-accent); }
+.markdown-source-view .pad-board:not(.is-open) > .pad-board-grip { display: block; }
+.pad-board .cg-wrap piece { background-size: 88%; background-position: center; background-repeat: no-repeat; }   /* leaves the corner to the coordinates */
+.pad-board .cg-shapes { opacity: 0.85; }
+.pad-board cg-board square.mark-red { background: rgba(224, 47, 47, 0.62); }
+.pad-board cg-board square.mark-yellow { background: rgba(245, 197, 24, 0.72); }
+.pad-board cg-board square.mark-green { background: rgba(47, 158, 68, 0.6); }
+.pad-board cg-board square.mark-blue { background: rgba(47, 111, 224, 0.6); }
+.pad-board-side { display: grid; grid-template-columns: repeat(6, 40px); gap: 4px; }
+.pad-board-spare { width: 40px; height: 40px; cursor: grab; touch-action: none; border-radius: 6px; }
+.pad-board-spare.cg-wrap piece { width: 100%; height: 100%; will-change: auto; }
+.pad-board-spare piece { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.pad-board .pad-board-dot { width: 40px; height: 40px; padding: 0; margin: 6px 0 0; border-radius: 50%; corner-shape: round; border: 4px solid transparent; background: var(--ink) content-box; background-clip: padding-box; box-shadow: none; cursor: pointer; }
+.pad-board .pad-board-dot.is-on { border-color: var(--background-primary); outline: 3px solid var(--ink); outline-offset: -2px; }
+.pad-board .pad-board-act { width: 40px; height: 40px; padding: 0; margin: 6px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; box-shadow: none; background: var(--background-modifier-hover); color: var(--text-normal); font-size: 14px; cursor: pointer; --icon-size: 18px; }
+.pad-board .pad-board-act:disabled { opacity: 0.35; cursor: default; }
+.pad-board .pad-board-sure { grid-column: span 3; width: 100%; }
+.pad-board .pad-board-sure:nth-last-child(2) { grid-column: 1 / span 3; }
+.pad-board .pad-board-sure span { display: flex; }
+.pad-board .pad-board-sure.is-armed { background: #e02f2f; color: #fff; }
+.pad-board .cg-wrap coords { font-weight: 600; opacity: 1; }
+.pad-board .cg-wrap coords.ranks { left: 3px; top: 0; }
+.pad-board .cg-wrap coords.ranks coord { transform: none; }
+.pad-board .cg-wrap coords.files { left: 0; bottom: 1px; height: auto; text-transform: none; text-align: right; }
+.pad-board .cg-wrap coords.files coord { padding-right: 2px; }
+.pad-board .cg-wrap coords.ranks coord, .pad-board .cg-wrap coords.files coord { color: rgba(50, 32, 14, 0.85); }   /* one ink that reads on both squares and on a mark */
+.pad-board cg-board { background: conic-gradient(#b58863 25%, #f0d9b5 0 50%, #b58863 0 75%, #f0d9b5 0) 0 0 / 25% 25%; }
+.markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) .embed-actions, .markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) > .edit-block-button { top: auto; bottom: 8px; }   /* Obsidian's own edit button stood on the corner square at phone width and took its touches */

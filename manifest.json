@@ -1,0 +1,10 @@
+{
+  "id": "pad-board",
+  "name": "Pad Board",
+  "version": "1.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "A chessboard in a note: place pieces anywhere, mark squares and arrows in red or yellow. It saves into the note.",
+  "author": "Tario",
+  "authorUrl": "https://github.com/tario-you",
+  "isDesktopOnly": false
+}
