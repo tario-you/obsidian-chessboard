@@ -34,4 +34,4 @@
 .pad-board .cg-wrap coords.files coord { padding-right: 2px; }
 .pad-board .cg-wrap coords.ranks coord, .pad-board .cg-wrap coords.files coord { color: rgba(50, 32, 14, 0.85); }   /* one ink that reads on both squares and on a mark */
 .pad-board cg-board { background: conic-gradient(#b58863 25%, #f0d9b5 0 50%, #b58863 0 75%, #f0d9b5 0) 0 0 / 25% 25%; }
-.markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) .embed-actions, .markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) > .edit-block-button { top: auto; bottom: 8px; }   /* Obsidian's own edit button stood on the corner square at phone width and took its touches */
+.markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) .embed-actions, .markdown-source-view.mod-cm6 .cm-embed-block:has(.pad-board.is-open) > .edit-block-button { top: auto; bottom: 60px; }   /* Obsidian's own edit button stood on the corner square at phone width and took its touches; the end of the dots' row is always free */
