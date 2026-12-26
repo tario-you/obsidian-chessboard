@@ -35,7 +35,7 @@ class Board {
     };
     this.wrap.addEventListener('mousedown', press, { capture: true }); this.wrap.addEventListener('touchstart', press, { capture: true, passive: false });
     this.root.addEventListener('touchcancel', () => this.letGo());
-    this.root.addEventListener('mousedown', e => { if (!this.isOpen) e.preventDefault(); });
+    this.root.addEventListener('mousedown', e => e.preventDefault());   // no press here moves the focus: on an iPhone a tapped button would hand it to the note, and the keyboard would cover the tools
     this.root.addEventListener('click', e => { if (!this.isOpen && e.target !== this.grip) this.open(); });
     for (const ev of ['mousedown', 'touchstart', 'click', 'dblclick']) this.root.addEventListener(ev, e => e.stopPropagation());   // or the editor puts its cursor in the block
   }
