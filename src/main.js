@@ -56,7 +56,7 @@ class Board {
     this.root.addEventListener('touchcancel', () => this.letGo());
     this.root.addEventListener('mousedown', e => e.preventDefault());   // no press here moves the focus: on an iPhone a tapped button would hand it to the note, and the keyboard would cover the tools
     this.root.addEventListener('click', e => { if (!this.isOpen && e.target !== this.grip) this.open(); });
-    for (const ev of ['mousedown', 'touchstart', 'click', 'dblclick']) this.root.addEventListener(ev, e => e.stopPropagation());   // or the editor puts its cursor in the block
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick']) this.root.addEventListener(ev, e => e.stopPropagation());   // or the editor puts its cursor in the block; on an iPhone it also counts taps, and three quick ones select the paragraph
   }
   get isOpen() { return this.root.hasClass('is-open'); }
   /** In the note a board is a thumbnail; a tap opens it, with the pieces and tools beside it, and a tap anywhere else makes it a thumbnail again. */
@@ -138,7 +138,7 @@ class Board {
     clearTimeout(this.timer); if (!this.dirty) return;
     if (this.cg.state.draggable.current || this.cg.state.drawable.current) return this.wait();   // never under a finger
     const was = this.text, now = write(this.b); this.dirty = false; if (now === was) return;
-    this.text = now; this.moving = true; setTimeout(() => { this.moving = false; }, 2000);
+    this.text = now; this.moving = true; clearTimeout(this.still); this.still = setTimeout(() => { this.moving = false; }, 2000);   // one timer: an earlier save's would end this one's wait, and the board would be made anew, closed and with nothing to undo
     const near = this.owner?.ctx.getSectionInfo(this.owner.containerEl)?.lineStart ?? 0, { workspace, vault } = this.plugin.app;
     const view = workspace.getLeavesOfType('markdown').map(l => l.view).find(v => v instanceof MarkdownView && v.file?.path === this.path && v.getMode() === 'source');
     let wrote = false;
