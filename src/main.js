@@ -144,7 +144,9 @@ class Board {
     let wrote = false;
     if (view) {   // through the editor, so undo takes it back
       const r = replace(view.editor.getValue(), was, now, near);
-      if (r) { const last = view.editor.getLine(r.to - 1); view.editor.replaceRange(r.lines.join('\n') + (r.to === r.from ? '\n' : ''), { line: r.from, ch: 0 }, r.to === r.from ? { line: r.from, ch: 0 } : { line: r.to - 1, ch: last.length }); wrote = true; view.save(); /* now: the editor's own wait is 2 s, and the other device waits with it */ }
+      if (r) { const { editor } = view, none = r.to === r.from, from = editor.posToOffset({ line: r.from, ch: 0 });
+        editor.cm.dispatch({ changes: { from, to: none ? from : editor.posToOffset({ line: r.to - 1, ch: editor.getLine(r.to - 1).length }), insert: r.lines.join('\n') + (none ? '\n' : '') } });   // not replaceRange: that also scrolls to the cursor, and a note scrolled down to the tools jumped at each move
+        wrote = true; view.save(); /* now: the editor's own wait is 2 s, and the other device waits with it */ }
     } else {
       const file = vault.getFileByPath(this.path);
       if (file) await vault.process(file, note => { const r = replace(note, was, now, near); if (!r) return note; wrote = true; const l = note.split('\n'); l.splice(r.from, r.to - r.from, ...r.lines); return l.join('\n'); });
