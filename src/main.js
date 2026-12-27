@@ -25,6 +25,7 @@ class Board {
     });
     const act = (label, icon, run) => { const b = side.createEl('button', { cls: 'pad-board-act', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', run); return b; };
     this.undoer = act('Undo', 'undo-2', () => this.step(this.past, this.future)); this.redoer = act('Redo', 'redo-2', () => this.step(this.future, this.past));
+    act('Flip board', 'arrow-up-down', () => this.flip());
     this.sure(side, 'Reset', 'rotate-ccw', START); this.sure(side, 'Clear', 'eraser', EMPTY);
     this.grip = this.root.createDiv({ cls: 'pad-board-grip' }); this.gripped();
     // a colour picked, or the right button: this press draws; else it moves a piece
@@ -71,6 +72,8 @@ class Board {
   letGo() { this.cg?.cancelMove(); if (this.cg) this.cg.state.drawable.current = undefined; this.cg?.state.dom.redraw(); }
   pick(color) { this.tool = color; if (color) this.last = color; for (const { dot, color: c } of this.dots) { dot.toggleClass('is-on', c === color); dot.setAttribute('aria-pressed', String(c === color)); } }
   squares() { return new Map([...this.b.squares].map(([k, c]) => [k, `mark-${c}`])); }
+  /** Seen from the other side. It saves into the note, but undo keeps to the pieces: turning the board to look never costs a step. */
+  flip() { this.b.orientation = this.b.orientation === 'black' ? 'white' : 'black'; this.draw(); this.wait(); }
   show() { this.b = read(this.text); this.at = this.now(); this.draw(); }
   draw() {
     this.sized(); this.steps();

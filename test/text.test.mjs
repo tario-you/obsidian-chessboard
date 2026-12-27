@@ -95,6 +95,16 @@ test('the size is read, changed, added, and a size it cannot read stays', () => 
   assert.equal(read(write({ ...b, fen: EMPTY })).fen, EMPTY);
 });
 
+test('a flipped board: written when it is black, changed in place, and flipped back leaves the text as it was', () => {
+  const flip = t => { const b = read(t); b.orientation = b.orientation === 'black' ? 'white' : 'black'; return write(b); };
+  assert.equal(flip(''), `fen: ${START}\norientation: black`);
+  assert.equal(flip(`fen: ${START}\nsize: 300`), `fen: ${START}\nsize: 300\norientation: black`);
+  assert.equal(flip(REAL), write(read(REAL)).replace('black', 'white')); assert.equal(flip(flip(REAL)), write(read(REAL)));
+  const b = read(`fen: ${START}`); b.orientation = 'black'; write(b); b.orientation = 'white'; assert.equal(write(b), `fen: ${START}`);
+  const odd = `fen: ${START}\nOrientation:  sideways`; assert.equal(write(read(odd)), odd); assert.equal(flip(odd), `fen: ${START}\norientation: black`);
+  const twice = `fen: ${START}\norientation: black\norientation: white`; assert.equal(write(read(flip(twice))), flip(twice)); assert.equal(read(flip(twice)).orientation, 'black');
+});
+
 test('a new board goes under the line, and out of properties, code and quotes', () => {
   const at = (note, line) => under(note.split('\n'), line);
   assert.equal(at('a\nb', 0), 0); assert.equal(at('a\n\nb', 1), 1); assert.equal(at('', 0), 0);

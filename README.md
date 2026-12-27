@@ -22,6 +22,7 @@ Drag pieces anywhere, colour squares, draw arrows. Every change saves into the n
 | **Place pieces freely** | No chess rules. Drag a piece to any square, drop it on another to replace it, or drag it off the board to remove it. |
 | **Add any piece** | All 12 pieces sit beside the board. Drag one on. |
 | **Mark in red or yellow** | Pick a dot, then press a square to colour it or drag to draw an arrow. The same mark again takes it off. |
+| **Flip the board** | The arrows button turns it to Black's side and back. Each board remembers its side. |
 | **Keep it small** | A board is a thumbnail in your note. Tap it to open it with its tools, tap elsewhere to shrink it back. |
 | **Pick the size** | While editing, drag the thumbnail's corner. Each board keeps its own width. |
 | **Start over** | **Reset** puts back the 32 pieces and **Clear** empties the board. Both ask you to confirm. |

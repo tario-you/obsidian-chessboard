@@ -1,6 +1,7 @@
 // The board's text in a note. Same words as the Chessboard Viewer plugin (fen, orientation, annotations: He4/r Ae2-e4/y),
 // so a note made for one opens in the other, plus `size`, the thumbnail's width. What this board does not know is kept as it stands.
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1';
+const side = v => v.toLowerCase() === 'black' ? 'black' : 'white';
 const LINE = /^\s*(fen|orientation|annotations|size)\s*:\s*(.*?)\s*$/i;
 const MARK = /^(?:A([a-h][1-8])-([a-h][1-8])|H([a-h][1-8]))(?:\/([rygb]))?$/;
 const COLOR = { r: 'red', y: 'yellow', g: 'green', b: 'blue' }, LETTER = { red: 'r', yellow: 'y', green: 'g', blue: 'b' };
@@ -11,7 +12,7 @@ export function read(source) {
     const m = LINE.exec(line); if (!m) continue;
     const key = m[1].toLowerCase();
     if (key === 'fen' && m[2]) b.fen = m[2];
-    if (key === 'orientation') b.orientation = m[2].toLowerCase() === 'black' ? 'black' : 'white';
+    if (key === 'orientation') b.orientation = side(m[2]);
     if (key === 'size' && /^\d+$/.test(m[2])) b.size = Number(m[2]);
     if (key === 'annotations') for (const t of m[2].split(/\s+/).filter(Boolean)) {
       const a = MARK.exec(t);
@@ -23,18 +24,20 @@ export function read(source) {
   return b;
 }
 
-/** The same text with the new position and marks; lines it does not know stay where they are. */
+/** The same text with the new position, side and marks; lines it does not know stay where they are. */
 export function write(b) {
   const marks = [...b.arrows.map(a => `A${a.orig}-${a.dest}/${LETTER[a.brush] ?? 'r'}`), ...[...b.squares].map(([k, c]) => `H${k}/${LETTER[c]}`), ...b.other].join(' ');
-  if (!b.lines.some(l => l.trim())) return [`fen: ${b.fen}`, ...(b.size ? [`size: ${b.size}`] : []), ...(marks ? [`annotations: ${marks}`] : [])].join('\n');
-  const out = [], done = new Set(), now = { fen: `fen: ${b.fen}`, size: b.size ? `size: ${b.size}` : '', annotations: marks ? `annotations: ${marks}` : '' };
+  if (!b.lines.some(l => l.trim())) return [`fen: ${b.fen}`, ...(b.orientation === 'black' ? ['orientation: black'] : []), ...(b.size ? [`size: ${b.size}`] : []), ...(marks ? [`annotations: ${marks}`] : [])].join('\n');
+  const out = [], done = new Set(), now = { fen: `fen: ${b.fen}`, orientation: `orientation: ${b.orientation}`, size: b.size ? `size: ${b.size}` : '', annotations: marks ? `annotations: ${marks}` : '' };
   for (const line of b.lines) {
-    const key = LINE.exec(line)?.[1].toLowerCase();
-    if (!key || key === 'orientation' || (key === 'size' && !b.size && !/:\s*\d+\s*$/.test(line))) { out.push(line); continue; }
+    const m = LINE.exec(line), key = m?.[1].toLowerCase();
+    if (key === 'orientation' && side(m[2]) === b.orientation) { done.add(key); out.push(line); continue; }
+    if (!key || (key === 'size' && !b.size && !/:\s*\d+\s*$/.test(line))) { out.push(line); continue; }
     if (done.has(key)) continue;
     done.add(key); if (now[key]) out.push(now[key]);
   }
   if (!done.has('fen')) out.unshift(now.fen);
+  if (!done.has('orientation') && b.orientation === 'black') out.push(now.orientation);
   if (!done.has('size') && b.size) out.push(now.size);
   if (!done.has('annotations') && marks) out.push(now.annotations);
   return out.join('\n');
