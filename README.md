@@ -22,6 +22,8 @@ Drag pieces anywhere, colour squares, draw arrows. Every change saves into the n
 | **Place pieces freely** | No chess rules. Drag a piece to any square, drop it on another to replace it, or drag it off the board to remove it. |
 | **Add any piece** | All 12 pieces sit beside the board. Drag one on. |
 | **Mark in red or yellow** | Pick a dot, then press a square to colour it or drag to draw an arrow. A knight's arrow bends into an L. The same mark again takes it off. |
+| **Play through the moves** | Every piece you move is remembered. **‹** and **›** walk through the line, each piece sliding, with a count such as 3 / 8. What you draw stays with the move it was drawn on. |
+| **Show a line of moves** | Draw the moves as yellow arrows. They number themselves 1, 2, 3 in the order you draw them. |
 | **Flip the board** | The arrows button turns it to Black's side and back. Each board remembers its side. |
 | **Keep it small** | A board is a thumbnail in your note. Tap it to open it with its tools, tap elsewhere to shrink it back. |
 | **Pick the size** | While editing, drag the thumbnail's corner. Each board keeps its own width. |
@@ -80,10 +82,11 @@ annotations: Ab5-c6/r He5/y
 
 | Line | Meaning |
 |---|---|
-| `fen` | The position. Leave it out for the starting position. |
+| `fen` | The position the moves start from. Leave it out for the starting position. |
+| `moves` | The moves in order: `e2-e4` moves a piece, `e5-x` takes one off, `N@f3` puts one on. |
 | `orientation` | `white` or `black` at the bottom. |
 | `size` | The thumbnail's width in pixels. |
-| `annotations` | `He5/y` colours a square, `Ab5-c6/r` draws an arrow. Colours: `r`, `y`, `g`, `b`. |
+| `annotations` | `He5/y` colours a square, `Ab5-c6/r` draws an arrow. Colours: `r`, `y`, `g`, `b`. This is what shows after the last move; `annotations 3` shows after the third. |
 
 Lines it does not know are left as they are. The format matches [Chessboard Viewer](https://github.com/THeK3nger/obsidian-chessboard), so notes made for that plugin open here. Turn that one off first, since both draw the same block.
 

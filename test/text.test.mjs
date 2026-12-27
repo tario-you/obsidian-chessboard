@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY, START, placed, read, replace, under, write } from '../src/text.js';
+import { EMPTY, START, made, marks, placed, play, read, replace, under, write } from '../src/text.js';
 
 const REAL = 'fen: rn1qkbnr/pp2pppp/2p5/3pPb2/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4\norientation: black\nannotations: Ac6-c5 Hd4';
 const put = (note, r) => { const l = note.split('\n'); l.splice(r.from, r.to - r.from, ...r.lines); return l.join('\n'); };
@@ -10,14 +10,14 @@ test('reads a block with no colours', () => {
   const b = read(REAL);
   assert.equal(b.fen, 'rn1qkbnr/pp2pppp/2p5/3pPb2/3P4/8/PPP2PPP/RNBQKBNR w KQkq - 1 4');
   assert.equal(b.orientation, 'black');
-  assert.deepEqual(b.arrows, [{ orig: 'c6', dest: 'c5', brush: 'yellow' }]);
-  assert.deepEqual([...b.squares], [['d4', 'red']]);
+  assert.deepEqual(marks(b).arrows, [{ orig: 'c6', dest: 'c5', brush: 'yellow' }]);
+  assert.deepEqual([...marks(b).squares], [['d4', 'red']]);
 });
 
 test('write then read gives the same board, and writing again changes nothing', () => {
-  const b = read(REAL); b.squares.set('a1', 'yellow'); b.arrows.push({ orig: 'g1', dest: 'b7', brush: 'red' });
+  const b = read(REAL); marks(b).squares.set('a1', 'yellow'); marks(b).arrows.push({ orig: 'g1', dest: 'b7', brush: 'red' });
   const text = write(b), again = read(text);
-  assert.deepEqual([again.fen, again.orientation, again.arrows, [...again.squares]], [b.fen, b.orientation, b.arrows, [...b.squares]]);
+  assert.deepEqual([again.fen, again.orientation, marks(again).arrows, [...marks(again).squares]], [b.fen, b.orientation, marks(b).arrows, [...marks(b).squares]]);
   assert.equal(write(again), text);
   assert.match(text, /^annotations: Ac6-c5\/y Ag1-b7\/r Hd4\/r Ha1\/y$/m);
 });
@@ -29,9 +29,9 @@ test('all four colours survive', () => {
 
 test('unknown lines and marks stay, blank lines too', () => {
   const t = `\n# mine\nwidth: 300\nfen: 8/8/8/8/8/8/8/K6k w - - 0 1\n\nannotations: Ha1/r Hz9 Aa1-a9/r what\nlast: x\n`;
-  const b = read(t); assert.deepEqual(b.other, ['Hz9', 'Aa1-a9/r', 'what']);
+  const b = read(t); assert.deepEqual(marks(b).other, ['Hz9', 'Aa1-a9/r', 'what']);
   assert.equal(write(b), t);
-  b.squares.clear(); b.other = [];
+  marks(b).squares.clear(); marks(b).other = [];
   assert.equal(write(b), '\n# mine\nwidth: 300\nfen: 8/8/8/8/8/8/8/K6k w - - 0 1\n\nlast: x\n');
 });
 
@@ -39,7 +39,7 @@ test('an empty block is the start position and gets its first lines', () => {
   for (const t of ['', '\n', '  ']) {
     const b = read(t); assert.equal(b.fen, START); assert.equal(b.orientation, 'white');
     assert.equal(write(b), `fen: ${START}`);
-    b.squares.set('e4', 'red'); assert.equal(write(b), `fen: ${START}\nannotations: He4/r`);
+    marks(b).squares.set('e4', 'red'); assert.equal(write(b), `fen: ${START}\nannotations: He4/r`);
   }
 });
 
@@ -94,7 +94,7 @@ test('the size is read, changed, added, and a size it cannot read stays', () => 
   const t = 'fen: 8/8/8/8/8/8/8/K6k w - - 0 1\nsize: 300', b = read(t); assert.equal(b.size, 300); assert.equal(write(b), t);
   b.size = 180; assert.equal(write(b), t.replace('300', '180'));
   b.size = null; assert.equal(write(b), t.split('\n')[0]);
-  const plain = read(t.split('\n')[0]); plain.size = 250; plain.squares.set('a1', 'red'); assert.equal(write(plain), `${t.split('\n')[0]}\nsize: 250\nannotations: Ha1/r`);
+  const plain = read(t.split('\n')[0]); plain.size = 250; marks(plain).squares.set('a1', 'red'); assert.equal(write(plain), `${t.split('\n')[0]}\nsize: 250\nannotations: Ha1/r`);
   const odd = t.replace('300', 'big'); assert.equal(read(odd).size, null); assert.equal(write(read(odd)), odd);
   const empty = read(''); empty.size = 200; assert.equal(write(empty), `fen: ${START}\nsize: 200`);
   assert.equal(read(write({ ...b, fen: EMPTY })).fen, EMPTY);
@@ -108,6 +108,22 @@ test('a flipped board: written when it is black, changed in place, and flipped b
   const b = read(`fen: ${START}`); b.orientation = 'black'; write(b); b.orientation = 'white'; assert.equal(write(b), `fen: ${START}`);
   const odd = `fen: ${START}\nOrientation:  sideways`; assert.equal(write(read(odd)), odd); assert.equal(flip(odd), `fen: ${START}\norientation: black`);
   const twice = `fen: ${START}\norientation: black\norientation: white`; assert.equal(write(read(flip(twice))), flip(twice)); assert.equal(read(flip(twice)).orientation, 'black');
+});
+
+test('a line of moves: played, saved, read back, with the marks of each move', () => {
+  const b = read(''); for (const m of ['e2-e4', 'c7-c6', 'e4-c6', 'c6-x', 'N@f3']) b.moves.push(m); b.ply = 5;
+  assert.deepEqual(play(b, 0), { fen: START.split(' ')[0], last: [] }); assert.deepEqual(play(b, 2), { fen: 'rnbqkbnr/pp1ppppp/2p5/8/4P3/8/PPPP1PPP/RNBQKBNR', last: ['c7', 'c6'] });
+  assert.equal(play(b, 3).fen, 'rnbqkbnr/pp1ppppp/2P5/8/8/8/PPPP1PPP/RNBQKBNR'); assert.deepEqual(play(b), { fen: 'rnbqkbnr/pp1ppppp/8/8/8/5N2/PPPP1PPP/RNBQKBNR', last: ['f3'] });
+  for (let i = 0; i < 5; i++) assert.equal(made(play(b, i).fen, play(b, i + 1).fen), b.moves[i]); assert.equal(made(START, START), null);
+  marks(b, 2).squares.set('d5', 'red'); marks(b).arrows.push({ orig: 'g8', dest: 'f6', brush: 'yellow' });
+  const text = write(b); assert.equal(text, `fen: ${START}\nmoves: e2-e4 c7-c6 e4-c6 c6-x N@f3\nannotations 2: Hd5/r\nannotations: Ag8-f6/y`);
+  const again = read(text); assert.equal(write(again), text); assert.equal(again.ply, 5); assert.equal(marks(again, 2).squares.get('d5'), 'red'); assert.equal(marks(again).arrows.length, 1);
+  again.moves.push('g8-f6'); again.ply = 6; assert.equal(write(again), `fen: ${START}\nmoves: e2-e4 c7-c6 e4-c6 c6-x N@f3 g8-f6\nannotations 2: Hd5/r\nannotations 5: Ag8-f6/y`);
+});
+
+test('moves it cannot read, and marks past the last move, stay as they are', () => {
+  for (const t of [`fen: ${START}\nmoves: e4 c6 d4`, `fen: ${START}\nmoves: e2-e4\nannotations 9: Ha1/r`, `fen: ${START}\nsize 3: 4`]) assert.equal(write(read(t)), t);
+  assert.deepEqual(read(`fen: ${START}\nmoves: e4 c6 d4`).moves, []);
 });
 
 test('a new board goes under the line, and out of properties, code and quotes', () => {

@@ -11,11 +11,14 @@
 .markdown-source-view .pad-board:not(.is-open) > .pad-board-grip { display: block; }
 .pad-board .cg-wrap piece { background-size: 88%; background-position: center; background-repeat: no-repeat; }   /* leaves the corner to the coordinates */
 .pad-board .cg-shapes { opacity: 0.85; }
+.pad-board .cg-custom-svgs text { fill: #1c1c1c; font-family: var(--font-interface); font-weight: 700; }   /* a move's number, dark on its yellow */
 .pad-board cg-board square.mark-red { background: rgba(224, 47, 47, 0.62); }
 .pad-board cg-board square.mark-yellow { background: rgba(245, 197, 24, 0.72); }
 .pad-board cg-board square.mark-green { background: rgba(47, 158, 68, 0.6); }
 .pad-board cg-board square.mark-blue { background: rgba(47, 111, 224, 0.6); }
 .pad-board-side { display: grid; grid-template-columns: repeat(6, 40px); gap: 4px; }
+.pad-board-walk { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.pad-board .pad-board-walk .pad-board-act { width: 100%; margin: 0; --icon-size: 22px; }
 .pad-board-spare { width: 40px; height: 40px; cursor: grab; touch-action: none; border-radius: 6px; }
 .pad-board-spare.cg-wrap piece { width: 100%; height: 100%; will-change: auto; }
 .pad-board-spare piece { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }

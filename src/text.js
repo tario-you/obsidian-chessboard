@@ -1,46 +1,82 @@
+import { read as pieces, write as fenOf } from '@lichess-org/chessground/fen';
+
 // The board's text in a note. Same words as the Chessboard Viewer plugin (fen, orientation, annotations: He4/r Ae2-e4/y),
-// so a note made for one opens in the other, plus `size`, the thumbnail's width. What this board does not know is kept as it stands.
+// so a note made for one opens in the other, plus `size`, the thumbnail's width, and `moves`, the line played from `fen`. What this board does not know is kept as it stands.
 export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', EMPTY = '8/8/8/8/8/8/8/8 w - - 0 1';
 const side = v => v.toLowerCase() === 'black' ? 'black' : 'white';
-const LINE = /^\s*(fen|orientation|annotations|size)\s*:\s*(.*?)\s*$/i;
+const LINE = /^\s*(fen|orientation|moves|annotations|size)(?: (\d+))?\s*:\s*(.*?)\s*$/i;
 const MARK = /^(?:A([a-h][1-8])-([a-h][1-8])|H([a-h][1-8]))(?:\/([rygb]))?$/;
+const MOVE = /^(?:([a-h][1-8])-([a-h][1-8])|([a-h][1-8])-x|([prnbqk])@([a-h][1-8]))$/i;   // e2-e4 a move, e5-x a piece taken off, N@f3 one put on
 const COLOR = { r: 'red', y: 'yellow', g: 'green', b: 'blue' }, LETTER = { red: 'r', yellow: 'y', green: 'g', blue: 'b' };
+/** What a line says; only `annotations` can name a move (`annotations 3:` is what is drawn after the third, with no number after the last). */
+const part = line => { const m = LINE.exec(line), key = m?.[1].toLowerCase(); return !m || (m[2] && key !== 'annotations') ? null : { key, ply: m[2] ? Number(m[2]) : null, value: m[3] }; };
+
+/** What is drawn on the board after so many moves. */
+export function marks(b, ply = b.ply) { if (!b.marks.has(ply)) b.marks.set(ply, { arrows: [], squares: new Map(), other: [] }); return b.marks.get(ply); }
 
 export function read(source) {
-  const b = { fen: START, orientation: 'white', size: null, arrows: [], squares: new Map(), other: [], lines: source.split('\n') };
-  for (const line of b.lines) {
-    const m = LINE.exec(line); if (!m) continue;
-    const key = m[1].toLowerCase();
-    if (key === 'fen' && m[2]) b.fen = m[2];
-    if (key === 'orientation') b.orientation = side(m[2]);
-    if (key === 'size' && /^\d+$/.test(m[2])) b.size = Number(m[2]);
-    if (key === 'annotations') for (const t of m[2].split(/\s+/).filter(Boolean)) {
+  const b = { fen: START, orientation: 'white', size: null, moves: [], ply: 0, marks: new Map(), kept: new Set(), lines: source.split('\n') }, parts = b.lines.map(part);
+  parts.forEach((p, i) => { if (p?.key !== 'moves') return; const t = p.value.split(/\s+/).filter(Boolean); if (t.every(m => MOVE.test(m))) b.moves = t; else b.kept.add(i); });
+  b.ply = b.moves.length;
+  parts.forEach((p, i) => {
+    if (p?.key === 'fen' && p.value) b.fen = p.value;
+    if (p?.key === 'orientation') b.orientation = side(p.value);
+    if (p?.key === 'size') { if (/^\d+$/.test(p.value)) b.size = Number(p.value); else b.kept.add(i); }
+    if (p?.key !== 'annotations') return;
+    if (p.ply > b.moves.length) return void b.kept.add(i);
+    const on = marks(b, p.ply ?? b.moves.length);
+    for (const t of p.value.split(/\s+/).filter(Boolean)) {
       const a = MARK.exec(t);
-      if (!a) b.other.push(t);
-      else if (a[1]) b.arrows.push({ orig: a[1], dest: a[2], brush: COLOR[a[4] ?? 'y'] });   // with no colour, as they looked before
-      else b.squares.set(a[3], COLOR[a[4] ?? 'r']);
+      if (!a) on.other.push(t);
+      else if (a[1]) on.arrows.push({ orig: a[1], dest: a[2], brush: COLOR[a[4] ?? 'y'] });   // with no colour, as they looked before
+      else on.squares.set(a[3], COLOR[a[4] ?? 'r']);
     }
-  }
+  });
   return b;
 }
 
-/** The same text with the new position, side and marks; lines it does not know stay where they are. */
+/** The same text with the new position, moves, side and marks; lines it does not know stay where they are. */
 export function write(b) {
-  const marks = [...b.arrows.map(a => `A${a.orig}-${a.dest}/${LETTER[a.brush] ?? 'r'}`), ...[...b.squares].map(([k, c]) => `H${k}/${LETTER[c]}`), ...b.other].join(' ');
-  if (!b.lines.some(l => l.trim())) return [`fen: ${b.fen}`, ...(b.orientation === 'black' ? ['orientation: black'] : []), ...(b.size ? [`size: ${b.size}`] : []), ...(marks ? [`annotations: ${marks}`] : [])].join('\n');
-  const out = [], done = new Set(), now = { fen: `fen: ${b.fen}`, orientation: `orientation: ${b.orientation}`, size: b.size ? `size: ${b.size}` : '', annotations: marks ? `annotations: ${marks}` : '' };
-  for (const line of b.lines) {
-    const m = LINE.exec(line), key = m?.[1].toLowerCase();
-    if (key === 'orientation' && side(m[2]) === b.orientation) { done.add(key); out.push(line); continue; }
-    if (!key || (key === 'size' && !b.size && !/:\s*\d+\s*$/.test(line))) { out.push(line); continue; }
-    if (done.has(key)) continue;
-    done.add(key); if (now[key]) out.push(now[key]);
+  const now = new Map([['fen', b.fen]]);
+  if (b.moves.length) now.set('moves', b.moves.join(' '));
+  if (b.orientation === 'black') now.set('orientation', 'black');
+  if (b.size) now.set('size', b.size);
+  for (const [ply, m] of [...b.marks].sort((x, y) => x[0] - y[0])) {
+    const text = [...m.arrows.map(a => `A${a.orig}-${a.dest}/${LETTER[a.brush] ?? 'r'}`), ...[...m.squares].map(([k, c]) => `H${k}/${LETTER[c]}`), ...m.other].join(' ');
+    if (text) now.set(ply === b.moves.length ? 'annotations' : `annotations ${ply}`, text);
   }
-  if (!done.has('fen')) out.unshift(now.fen);
-  if (!done.has('orientation') && b.orientation === 'black') out.push(now.orientation);
-  if (!done.has('size') && b.size) out.push(now.size);
-  if (!done.has('annotations') && marks) out.push(now.annotations);
+  const line = key => `${key}: ${now.get(key)}`; if (!b.lines.some(l => l.trim())) return [...now.keys()].map(line).join('\n');
+  const out = [], done = new Set();
+  b.lines.forEach((l, i) => {
+    const p = part(l); if (!p || (b.kept.has(i) && !(p.key === 'size' && b.size))) return void out.push(l);
+    const key = p.ply === null ? p.key : `${p.key} ${p.ply}`;
+    if (key === 'orientation' && side(p.value) === b.orientation) { done.add(key); return void out.push(l); }
+    if (done.has(key)) return; done.add(key);
+    if (now.has(key)) out.push(line(key)); else if (key === 'orientation') out.push('orientation: white');
+  });
+  if (!done.has('fen')) out.unshift(line('fen'));
+  for (const key of now.keys()) if (key !== 'fen' && !done.has(key)) out.push(line(key));
   return out.join('\n');
+}
+
+/** The pieces after the first `ply` moves, and the squares the last of those touched. Any piece goes anywhere: no rules here either. */
+export function play(b, ply = b.moves.length) {
+  const on = pieces(b.fen); let last = [];
+  for (const move of b.moves.slice(0, ply)) {
+    const [, from, to, off, letter, put] = MOVE.exec(move);
+    if (from) { const p = on.get(from); on.delete(from); if (p) on.set(to, p); last = [from, to]; }
+    else if (off) { on.delete(off); last = [off]; }
+    else { on.set(put, pieces(letter).get('a8')); last = [put]; }
+  }
+  return { fen: fenOf(on), last };
+}
+
+/** What was done between two positions, as one move, or null for nothing. */
+export function made(was, is) {
+  const a = pieces(was), z = pieces(is), same = (p, q) => p?.color === q?.color && p?.role === q?.role;
+  const [gone] = [...a.keys()].filter(k => !z.has(k)), [come] = [...z.keys()].filter(k => !same(a.get(k), z.get(k)));
+  if (gone && come) return `${gone}-${come}`;
+  return gone ? `${gone}-x` : come ? `${fenOf(new Map([['a8', z.get(come)]]))[0]}@${come}` : null;
 }
 
 /** A hand-placed position has no castling, en passant or move count left to trust; whose turn it is stays. */

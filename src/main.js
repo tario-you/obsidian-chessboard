@@ -1,10 +1,10 @@
 import { MarkdownRenderChild, MarkdownView, Notice, Plugin, setIcon } from 'obsidian';
 import { Chessground } from '@lichess-org/chessground';
 import { start as startDrawing } from '@lichess-org/chessground/draw';
-import { EMPTY, START, placed, read, replace, under, write } from './text.js';
+import { EMPTY, START, made, marks, placed, play, read, replace, under, write } from './text.js';
 
 const ROLES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'], INK = { red: '#e02f2f', yellow: '#f5c518', green: '#2f9e44', blue: '#2f6fe0' };
-const SAVE_MS = 350, SMALL = 120;
+const SAVE_MS = 350, SMALL = 120, SLIDE_MS = 350;
 
 /** The board draws every arrow straight. A knight's goes as the knight does: two squares, then one, the head on the short leg. */
 function bend(wrap) {
@@ -17,6 +17,8 @@ function bend(wrap) {
     el.setAttribute('fill', 'none');
     el.setAttribute('points', (Math.abs(dx) === 2 ? [[x, y], [x + dx, y], [x + dx, y + dy - Math.sign(dy) * gap]] : [[x, y], [x, y + dy], [x + dx - Math.sign(dx) * gap, y + dy]]).join(' '));
     line.replaceWith(el);
+    const hash = el.parentNode.getAttribute('cgHash'), number = [...wrap.querySelectorAll('.cg-custom-svgs g[cgHash]')].find(g => g.getAttribute('cgHash') === hash);
+    number?.setAttribute('transform', Math.abs(dx) === 2 ? `translate(${x + dx + 0.5},${y + 0.5})` : `translate(${x + 0.5},${y + dy + 0.5})`);   // on the bend, not on the straight way it would have gone
   }
 }
 
@@ -28,6 +30,9 @@ class Board {
     this.root = createDiv({ cls: 'pad-board' }); this.root.dataset.ignoreSwipe = 'true';   // a drag on the board never pulls Obsidian's sidebars
     this.wrap = this.root.createDiv({ cls: 'cg-wrap' }); new MutationObserver(() => bend(this.wrap)).observe(this.wrap, { childList: true, subtree: true });   // runs before the arrow is painted
     const side = this.root.createDiv({ cls: 'pad-board-side' });
+    const act = (label, icon, run, to = side) => { const b = to.createEl('button', { cls: 'pad-board-act', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', run); return b; };
+    const walk = side.createDiv({ cls: 'pad-board-walk' });
+    this.back = act('Previous move', 'chevron-left', () => this.walk(-1), walk); this.count = walk.createSpan(); this.next = act('Next move', 'chevron-right', () => this.walk(1), walk);
     for (const color of ['white', 'black']) for (const role of ROLES) {
       const spare = side.createDiv({ cls: 'cg-wrap pad-board-spare', attr: { 'aria-label': `${color} ${role}` } }); spare.createEl('piece', { cls: `${color} ${role}` });
       const take = e => { if (e.button) return; e.preventDefault(); this.cg.state.drawable.enabled = false; this.cg.dragNewPiece({ color, role }, e, true); };
@@ -37,7 +42,6 @@ class Board {
       const dot = side.createEl('button', { cls: 'pad-board-dot', attr: { 'aria-label': `Mark in ${color}`, 'aria-pressed': 'false' } }); dot.style.setProperty('--ink', INK[color]);
       dot.addEventListener('click', () => this.pick(this.tool === color ? null : color)); return { dot, color };
     });
-    const act = (label, icon, run) => { const b = side.createEl('button', { cls: 'pad-board-act', attr: { 'aria-label': label } }); setIcon(b, icon); b.addEventListener('click', run); return b; };
     this.undoer = act('Undo', 'undo-2', () => this.step(this.past, this.future)); this.redoer = act('Redo', 'redo-2', () => this.step(this.future, this.past));
     act('Flip board', 'arrow-up-down', () => this.flip());
     this.sure(side, 'Reset', 'rotate-ccw', START); this.sure(side, 'Clear', 'eraser', EMPTY);
@@ -57,14 +61,14 @@ class Board {
   get isOpen() { return this.root.hasClass('is-open'); }
   /** In the note a board is a thumbnail; a tap opens it, with the pieces and tools beside it, and a tap anywhere else makes it a thumbnail again. */
   open() { for (const b of this.plugin.boards) if (b !== this) b.close(); this.root.addClass('is-open'); }
-  close() { if (!this.isOpen) return; this.root.removeClass('is-open'); this.pick(null); this.disarm(); }
+  close() { if (!this.isOpen) return; this.root.removeClass('is-open'); this.pick(null); this.disarm(); if (this.b.ply !== this.b.moves.length) this.go(this.b.moves.length); }
   /** A button that asks once more: the first tap turns it into Confirm, a tap on anything else turns it back. */
   sure(side, label, icon, fen) {
     const button = side.createEl('button', { cls: 'pad-board-act pad-board-sure' });
     const face = (i, text) => { button.empty(); setIcon(button.createSpan(), i); button.createSpan({ text }); button.toggleClass('is-armed', i === 'check'); }; face(icon, label);
     button.addEventListener('click', () => {
       if (this.armed?.button !== button) { this.disarm(); this.armed = { button, back: () => face(icon, label) }; return face('check', 'Confirm'); }
-      this.disarm(); Object.assign(this.b, { fen, arrows: [] }); this.b.squares.clear(); this.draw(); this.save();
+      this.disarm(); Object.assign(this.b, { fen, moves: [], ply: 0, marks: new Map() }); this.draw(); this.save();
     });
   }
   disarm() { this.armed?.back(); this.armed = null; }
@@ -77,38 +81,53 @@ class Board {
     this.grip.addEventListener('pointerup', done(true)); this.grip.addEventListener('pointercancel', done(false));
   }
   sized() { if (this.b.size) this.root.style.setProperty('--size', `${Math.max(SMALL, this.b.size)}px`); else this.root.style.removeProperty('--size'); }
-  /** What undo takes back: the pieces, the marks and the size. */
-  now() { return { fen: this.b.fen, size: this.b.size, arrows: this.b.arrows.map(a => ({ ...a })), squares: new Map(this.b.squares) }; }
+  /** What undo takes back: the pieces, the moves, the marks and the size. */
+  now() { const { fen, moves, ply, marks, size } = this.b; return structuredClone({ fen, moves, ply, marks, size }); }
   step(from, to) { if (!from.length) return; to.push(this.at); this.at = from.pop(); Object.assign(this.b, this.at); this.b = { ...this.b, ...this.now() }; this.draw(); this.save(true); }
   /** The block was changed in the note, by the editor's undo or another device: this board shows it, and stays open. */
   take(text) { this.past.push(this.at); this.future = []; this.text = text; requestAnimationFrame(() => { this.cg.state.dom.bounds.clear(); this.show(); }); }
   /** The phone took the finger away (a call, a system swipe): put the piece back. */
   letGo() { this.cg?.cancelMove(); if (this.cg) this.cg.state.drawable.current = undefined; this.cg?.state.dom.redraw(); }
   pick(color) { this.tool = color; if (color) this.last = color; for (const { dot, color: c } of this.dots) { dot.toggleClass('is-on', c === color); dot.setAttribute('aria-pressed', String(c === color)); } }
-  squares() { return new Map([...this.b.squares].map(([k, c]) => [k, `mark-${c}`])); }
+  squares() { return new Map([...marks(this.b).squares].map(([k, c]) => [k, `mark-${c}`])); }
   /** Seen from the other side. It saves into the note, but undo keeps to the pieces: turning the board to look never costs a step. */
   flip() { this.b.orientation = this.b.orientation === 'black' ? 'white' : 'black'; this.draw(); this.wait(); }
+  /** Yellow arrows are moves in order: from the second on, each carries its number. Red ones point at something and stay plain. */
+  arrows() {
+    const { arrows } = marks(this.b), line = arrows.filter(a => a.brush === 'yellow');
+    return arrows.map(a => ({ ...a, ...(line.length > 1 && line.includes(a) ? { label: { text: String(line.indexOf(a) + 1) } } : {}) }));
+  }
   show() { this.b = read(this.text); this.at = this.now(); this.draw(); }
-  draw() {
-    this.sized(); this.steps();
+  /** One move back or on, the piece sliding as it goes; on from the last one is the start again. */
+  walk(by) { const { ply, moves: { length: n } } = this.b; if (n) this.go(by > 0 && ply === n ? 0 : Math.max(0, ply + by), true); }
+  go(ply, slide) { this.b.ply = this.at.ply = ply; this.draw(slide); }   // undo comes back to the move last looked at
+  draw(slide = false) {
+    this.sized(); this.steps(); const { fen, last } = play(this.b, this.b.ply); if (this.cg) this.cg.state.animation.enabled = slide;
     const config = {
-      fen: this.b.fen, orientation: this.b.orientation, coordinates: true, disableContextMenu: true, autoCastle: false,
-      highlight: { lastMove: false, check: false, custom: this.squares() }, animation: { enabled: false },
+      fen, lastMove: last.length ? last : undefined, orientation: this.b.orientation, coordinates: true, disableContextMenu: true, autoCastle: false,
+      highlight: { lastMove: true, check: false, custom: this.squares() }, animation: { enabled: slide, duration: SLIDE_MS },
       movable: { free: true, color: 'both', showDests: false, rookCastle: false }, premovable: { enabled: false }, predroppable: { enabled: false },
       draggable: { enabled: true, showGhost: true, deleteOnDropOff: true }, selectable: { enabled: false },   // or a tapped piece jumps onto the next one picked up
       events: { change: () => this.moved() },
-      drawable: { enabled: false, visible: true, defaultSnapToValidMove: false, eraseOnMovablePieceClick: false, shapes: this.b.arrows.map(a => ({ ...a })), onChange: s => this.marked(s),
+      drawable: { enabled: false, visible: true, defaultSnapToValidMove: false, eraseOnMovablePieceClick: false, shapes: this.arrows(), onChange: s => this.marked(s),
         brushes: Object.fromEntries(Object.entries(INK).map(([k, color]) => [k, { key: `${k}-${this.id}`, color, opacity: 1, lineWidth: 11 }])) },
     };
     if (this.cg) this.cg.set(config); else this.cg = Chessground(this.wrap, config);
   }
-  steps() { this.undoer.disabled = !this.past.length; this.redoer.disabled = !this.future.length; }
-  moved() { const fen = placed(this.cg.getFen(), this.b.fen); if (fen.split(' ')[0] !== this.b.fen.split(' ')[0]) { this.b.fen = fen; this.save(); } }
+  steps() { this.undoer.disabled = !this.past.length; this.redoer.disabled = !this.future.length; const { ply, moves: { length: n } } = this.b; this.back.disabled = !ply; this.next.disabled = !n; this.count.setText(n ? `${ply} / ${n}` : ''); }
+  /** A piece was moved, put on or taken off by hand: the next move of the line. A different one from the middle takes the place of what came after; undo brings that back. */
+  moved() {
+    const { b } = this, after = this.cg.getFen(), move = made(play(b, b.ply).fen, after); if (!move) return;
+    if (move === b.moves[b.ply]) return this.go(b.ply + 1);
+    if (!b.ply && !/-[a-h]/.test(move)) b.fen = placed(after, b.fen);   // before the first move, putting pieces on and off is setting up
+    else { b.moves.splice(b.ply, Infinity, move); for (const k of b.marks.keys()) if (k > b.ply) b.marks.delete(k); b.ply++; }
+    this.draw(); this.save();
+  }
   marked(shapes) {
     const spot = shapes.find(s => !s.dest);   // one square: coloured in, and off again on the same colour
-    if (spot) { if (this.b.squares.get(spot.orig) === spot.brush) this.b.squares.delete(spot.orig); else this.b.squares.set(spot.orig, spot.brush); }
-    this.b.arrows = shapes.filter(s => s.dest).map(({ orig, dest, brush }) => ({ orig, dest, brush }));
-    this.cg.set({ highlight: { custom: this.squares() }, drawable: { shapes: this.b.arrows.map(a => ({ ...a })) } }); this.save();
+    const on = marks(this.b); if (spot) { if (on.squares.get(spot.orig) === spot.brush) on.squares.delete(spot.orig); else on.squares.set(spot.orig, spot.brush); }
+    on.arrows = shapes.filter(s => s.dest).map(({ orig, dest, brush }) => ({ orig, dest, brush }));
+    this.cg.set({ highlight: { custom: this.squares() }, drawable: { shapes: this.arrows() } }); this.save();
   }
   save(stepped) {
     if (!stepped) { this.past.push(this.at); this.future = []; this.at = this.now(); } this.steps();
