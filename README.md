@@ -6,7 +6,7 @@
 
 Drag pieces anywhere, colour squares, draw arrows. Every change saves into the note as plain text.
 
-[![Release](https://img.shields.io/github/v/release/tario-you/obsidian-pad-board?color=b58863&label=release)](https://github.com/tario-you/obsidian-pad-board/releases/latest)
+[![Release](https://img.shields.io/github/v/release/tario-you/obsidian-chessboard?color=b58863&label=release)](https://github.com/tario-you/obsidian-chessboard/releases/latest)
 ![Obsidian](https://img.shields.io/badge/Obsidian-1.5%2B-7c3aed)
 ![Works on](https://img.shields.io/badge/works%20on-desktop%20%2B%20mobile-2f9e44)
 [![License](https://img.shields.io/badge/license-GPL--3.0-e02f2f)](LICENSE)
@@ -58,9 +58,9 @@ In Reading view the board goes to the end of the note.
 
 ## Install
 
-**With [BRAT](https://github.com/TfTHacker/obsidian42-brat):** choose *Add beta plugin* and enter `tario-you/obsidian-pad-board`.
+**With [BRAT](https://github.com/TfTHacker/obsidian42-brat):** choose *Add beta plugin* and enter `tario-you/obsidian-chessboard`.
 
-**By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/tario-you/obsidian-pad-board/releases/latest) into `<your vault>/.obsidian/plugins/pad-board/`, then turn on **Pad Board** in *Settings → Community plugins*.
+**By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/tario-you/obsidian-chessboard/releases/latest) into `<your vault>/.obsidian/plugins/pad-board/`, then turn on **Pad Board** in *Settings → Community plugins*.
 
 ## The text behind it
 

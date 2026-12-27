@@ -1,11 +1,11 @@
 {
-  "name": "obsidian-pad-board",
+  "name": "obsidian-chessboard",
   "version": "1.1.0",
   "description": "A chessboard you can play with inside an Obsidian note",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "private": true,
-  "repository": "github:tario-you/obsidian-pad-board",
+  "repository": "github:tario-you/obsidian-chessboard",
   "scripts": { "build": "bash build.sh dist", "test": "node --test" },
   "dependencies": { "@lichess-org/chessground": "10.5.0" },
   "devDependencies": { "rolldown": "1.4.0" }
