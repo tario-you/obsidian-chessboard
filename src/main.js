@@ -6,13 +6,27 @@ import { EMPTY, START, placed, read, replace, under, write } from './text.js';
 const ROLES = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'], INK = { red: '#e02f2f', yellow: '#f5c518', green: '#2f9e44', blue: '#2f6fe0' };
 const SAVE_MS = 350, SMALL = 120;
 
+/** The board draws every arrow straight. A knight's goes as the knight does: two squares, then one, the head on the short leg. */
+function bend(wrap) {
+  for (const line of wrap.querySelectorAll('.cg-shapes line')) {
+    const [x, y, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map(k => Number(line.getAttribute(k))), dx = Math.round(x2 - x), dy = Math.round(y2 - y);
+    if (Math.abs(dx * dy) !== 2) continue;
+    const gap = Math.hypot(dx, dy) - Math.hypot(x2 - x, y2 - y);   // the line stops short of the square's middle to leave room for the head
+    const el = line.ownerDocument.createElementNS(line.namespaceURI, 'polyline');
+    for (const { name, value } of line.attributes) if (!/^[xy][12]$/.test(name)) el.setAttribute(name, value);
+    el.setAttribute('fill', 'none');
+    el.setAttribute('points', (Math.abs(dx) === 2 ? [[x, y], [x + dx, y], [x + dx, y + dy - Math.sign(dy) * gap]] : [[x, y], [x, y + dy], [x + dx - Math.sign(dx) * gap, y + dy]]).join(' '));
+    line.replaceWith(el);
+  }
+}
+
 let boardsMade = 0;
 class Board {
   id = ++boardsMade;   // an arrowhead is looked up by name in the whole page: with one name for all, a board in a hidden tab took the heads off this one
   constructor(plugin, path, text) {
     Object.assign(this, { plugin, path, text, tool: null, last: 'red', dirty: false, past: [], future: [] });
     this.root = createDiv({ cls: 'pad-board' }); this.root.dataset.ignoreSwipe = 'true';   // a drag on the board never pulls Obsidian's sidebars
-    this.wrap = this.root.createDiv({ cls: 'cg-wrap' });
+    this.wrap = this.root.createDiv({ cls: 'cg-wrap' }); new MutationObserver(() => bend(this.wrap)).observe(this.wrap, { childList: true, subtree: true });   // runs before the arrow is painted
     const side = this.root.createDiv({ cls: 'pad-board-side' });
     for (const color of ['white', 'black']) for (const role of ROLES) {
       const spare = side.createDiv({ cls: 'cg-wrap pad-board-spare', attr: { 'aria-label': `${color} ${role}` } }); spare.createEl('piece', { cls: `${color} ${role}` });
@@ -154,7 +168,7 @@ class Place extends MarkdownRenderChild {
 export default class PadBoard extends Plugin {
   boards = new Set();
   onload() {
-    this.registerMarkdownCodeBlockProcessor('chessboard', (source, el, ctx) => { ctx.addChild(new Place(this, el, ctx, source)); });
+    for (const word of ['chess', 'chessboard']) this.registerMarkdownCodeBlockProcessor(word, (source, el, ctx) => { ctx.addChild(new Place(this, el, ctx, source)); });
     const word = { id: 'insert', name: 'Insert chessboard', icon: 'crown' };
     this.addCommand({ ...word, callback: () => this.insert() }); this.addRibbonIcon(word.icon, word.name, () => this.insert());
     this.registerEvent(this.app.workspace.on('editor-menu', menu => menu.addItem(i => i.setTitle(word.name).setIcon(word.icon).onClick(() => this.insert()))));

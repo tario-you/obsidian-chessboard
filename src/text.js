@@ -57,7 +57,7 @@ const inner = (line, pre) => {
 export function replace(note, was, now, near = 0) {
   const lines = note.split('\n'), found = [];
   for (let i = 0; i < lines.length; i++) {
-    const open = /^([\s>]*)(`{3,}|~{3,})\s*chessboard\s*$/.exec(lines[i]); if (!open) continue;
+    const open = /^([\s>]*)(`{3,}|~{3,})\s*chess(?:board)?\s*$/.exec(lines[i]); if (!open) continue;
     let j = i + 1; while (j < lines.length && !inner(lines[j], open[1]).startsWith(open[2])) j++;
     if (j < lines.length && lines.slice(i + 1, j).map(l => inner(l, open[1])).join('\n') === was) found.push({ i, j, pre: open[1] });
     i = j;

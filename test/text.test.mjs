@@ -76,6 +76,11 @@ test('a block inside a quote, a nested quote, and an indent', () => {
   assert.equal(put(mixed, replace(mixed, 'fen: x\n\nsize: 3', 'fen: y')), '> ```chessboard\n> fen: y\n> ```');
 });
 
+test('```chess is a board too, and keeps its short name', () => {
+  const short = 'a\n```chess\n```\nb'; assert.equal(put(short, replace(short, '', 'fen: x')), 'a\n```chess\nfen: x\n```\nb');
+  for (const other of ['chessy', 'chess board', 'mychess']) assert.equal(replace('```' + other + '\nfen: x\n```', 'fen: x', 'fen: y'), null);
+});
+
 test('longer fences, tildes, other languages, a changed or open block', () => {
   const four = '````chessboard\nfen: x\n````', tilde = '~~~chessboard\nfen: x\n~~~';
   assert.equal(put(four, replace(four, 'fen: x', 'fen: y')), '````chessboard\nfen: y\n````');
